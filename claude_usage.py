@@ -758,6 +758,16 @@ def limit_label(lim):
     pretty = kind.replace("_", " ").title() or "Limit"
     return (pretty, (kind[:3] or "?"))
 
+def _precise(d, coarse, fine):
+    """The tenth-of-a-point reading when claude.ai sends one, else the whole
+    number. claude.ai rounds `percent`/`utilization` and sends the 0.1 value
+    alongside as `percent_precise`/`utilization_precise`; history keeps the
+    fine one so a small move between two snapshots isn't lost to rounding."""
+    v = d.get(fine)
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return float(v)
+    return float(d.get(coarse) or 0.0)
+
 def all_limits(data):
     """Every limit as a dict: full, compact, pct, iso, active, severity, group."""
     out = []
@@ -765,7 +775,7 @@ def all_limits(data):
         full, comp = limit_label(lim)
         out.append({
             "full": full, "compact": comp,
-            "pct": float(lim.get("percent") or 0.0),
+            "pct": _precise(lim, "percent", "percent_precise"),
             "iso": lim.get("resets_at"),
             "active": bool(lim.get("is_active")),
             "severity": lim.get("severity") or "normal",
@@ -779,7 +789,7 @@ def all_limits(data):
                             ("7-day", "7d", "seven_day")):
         m = data.get(key) or {}
         out.append({"full": full, "compact": comp,
-                    "pct": float(m.get("utilization") or 0.0),
+                    "pct": _precise(m, "utilization", "utilization_precise"),
                     "iso": m.get("resets_at"), "active": True,
                     "severity": "normal", "group": "", "kind": key})
     return out
@@ -815,7 +825,8 @@ def extra_metrics(data, seen_labels=()):
         if label in seen:
             continue
         seen.add(label)
-        out.append({"full": label, "pct": float(pct), "iso": val.get("resets_at"),
+        out.append({"full": label, "pct": _precise(val, "utilization", "utilization_precise"),
+                    "iso": val.get("resets_at"),
                     "used": val.get("used_dollars"),
                     "limit": val.get("limit_dollars")})
     return out

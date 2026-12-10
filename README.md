@@ -124,7 +124,10 @@ Each core refresh records a small snapshot — the limit percentages and their
 reset times, plus spend — as one line of JSON in an append-only history file at
 `$XDG_DATA_HOME/claude-usage/history.jsonl`
 (`~/.local/share/claude-usage/history.jsonl`). Only the numbers already on
-screen are stored; never raw API payloads. In the **live dashboard**, a refresh
+screen are stored; never raw API payloads. Percentages are kept to the tenth
+of a point that claude.ai reports (`percent_precise`), not the rounded whole
+number, so small moves between snapshots survive; records written before this
+change hold whole numbers. In the **live dashboard**, a refresh
 whose numbers match the last stored reading is skipped, so an idle dashboard
 doesn't bloat the file.
 
