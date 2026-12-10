@@ -127,7 +127,9 @@ reset times, plus spend — as one line of JSON in an append-only history file a
 screen are stored; never raw API payloads. Percentages are kept to the tenth
 of a point that claude.ai reports (`percent_precise`), not the rounded whole
 number, so small moves between snapshots survive; records written before this
-change hold whole numbers. In the **live dashboard**, a refresh
+change hold whole numbers. When claude.ai sends the 7-day split by surface
+(Claude Code, chats, Cowork, ...), each record also keeps it under `surfaces`:
+each surface's share of the week's use and the points of the limit it took. In the **live dashboard**, a refresh
 whose numbers match the last stored reading is skipped, so an idle dashboard
 doesn't bloat the file.
 
