@@ -268,6 +268,26 @@ def test_snapshot_shape(mod):
     assert json.loads(json.dumps(snap)) == snap
 
 
+def test_snapshot_keeps_precise_percent(mod):
+    """claude.ai sends a rounded `percent` and a 0.1-point `percent_precise`;
+    history keeps the fine one, and falls back to the whole number without it."""
+    import copy
+    data = copy.deepcopy(DATA)
+    data["limits"][0].update(percent=27, percent_precise=26.9)
+    data["limits"][1].update(percent=28, percent_precise=27.1)
+    pcts = {l["label"]: l["pct"] for l in mod.snapshot(data)["limits"]}
+    assert pcts == {"5-hour": 26.9, "7-day": 27.1}
+    # A null precise value falls back to the rounded one.
+    data["limits"][0]["percent_precise"] = None
+    assert mod.snapshot(data)["limits"][0]["pct"] == 27.0
+    # The legacy shape's `utilization_precise` is preferred the same way.
+    legacy = copy.deepcopy(LEGACY)
+    legacy["five_hour"].update(utilization=27.0, utilization_precise=26.9)
+    assert {l["label"]: l["pct"] for l in mod.snapshot(legacy)["limits"]}["5-hour"] == 26.9
+    # The display stays whole-number.
+    assert mod.fmt_pct(26.9) == "27%"
+
+
 def test_history_roundtrip(mod):
     import tempfile
     d = tempfile.mkdtemp()
