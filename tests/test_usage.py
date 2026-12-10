@@ -288,6 +288,28 @@ def test_snapshot_keeps_precise_percent(mod):
     assert mod.fmt_pct(26.9) == "27%"
 
 
+def test_snapshot_records_surface_breakdown(mod):
+    """The 7-day split by surface is kept when claude.ai sends it, and left out
+    (not an empty key) when it doesn't."""
+    import copy, json
+    assert "surfaces" not in mod.snapshot(DATA)
+    data = copy.deepcopy(DATA)
+    data["seven_day_breakdown"] = {"rows": [
+        {"key": "claude_code", "display_name": "Claude Code", "percent": 85, "percent_of_limit": 24},
+        {"key": "cowork", "display_name": "Cowork", "percent": 14, "percent_of_limit": 4},
+        {"key": "chat", "percent": 1, "percent_of_limit": None},
+        {"display_name": "no key", "percent": 3},
+        {"key": "junk", "percent": "x"},
+    ]}
+    snap = mod.snapshot(data)
+    assert snap["surfaces"] == {
+        "claude_code": {"share": 85.0, "of_limit": 24.0},
+        "cowork": {"share": 14.0, "of_limit": 4.0},
+        "chat": {"share": 1.0, "of_limit": None},
+    }
+    assert json.loads(json.dumps(snap)) == snap
+
+
 def test_history_roundtrip(mod):
     import tempfile
     d = tempfile.mkdtemp()

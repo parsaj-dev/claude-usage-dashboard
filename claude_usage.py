@@ -1783,6 +1783,25 @@ def _money_value(m):
     return amt / (10 ** m.get("exponent", 2))
 
 
+def surface_shares(data):
+    """The 7-day window split by surface (Claude Code, chats, Cowork, ...), as
+    `{key: {"share": % of the week's use, "of_limit": points of the limit}}`.
+    claude.ai sends both as whole numbers. Empty when it sends no breakdown."""
+    rows = (data.get("seven_day_breakdown") or {}).get("rows") or []
+    out = {}
+    for row in rows:
+        if not isinstance(row, dict) or not row.get("key"):
+            continue
+        share, of_limit = row.get("percent"), row.get("percent_of_limit")
+        if not isinstance(share, (int, float)) or isinstance(share, bool):
+            continue
+        out[str(row["key"])] = {
+            "share": float(share),
+            "of_limit": float(of_limit) if isinstance(of_limit, (int, float))
+            and not isinstance(of_limit, bool) else None,
+        }
+    return out
+
 def snapshot(data):
     """A serializable record of the current reading: timestamp + the surfaced
     limits (label/pct/reset) + spend. Pure aside from the clock, which the tests
@@ -1793,7 +1812,7 @@ def snapshot(data):
     used, limit = sp.get("used") or {}, sp.get("limit") or {}
     currency = (used.get("currency") if isinstance(used, dict) else None) or \
                (limit.get("currency") if isinstance(limit, dict) else None) or "USD"
-    return {
+    snap = {
         "ts": datetime.now(timezone.utc).isoformat(),
         "limits": limits,
         "spend": {
@@ -1803,6 +1822,10 @@ def snapshot(data):
             "currency": currency,
         },
     }
+    surfaces = surface_shares(data)
+    if surfaces:
+        snap["surfaces"] = surfaces
+    return snap
 
 
 def same_reading(a, b):
